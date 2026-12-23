@@ -1,0 +1,37 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Formatting and vet
+        run: test -z "$(gofmt -l .)" && go vet ./...
+      - name: Tests with the race detector
+        run: go test -race ./...
+      - name: Run it for real and lose an upstream
+        run: |
+          go build -o gateway ./cmd/gateway && go build -o echo ./examples/echo
+          ./echo 127.0.0.1:9001 & first=$!
+          ./echo 127.0.0.1:9002 &
+          ./gateway run examples/gateway.json 2> gateway.log &
+          sleep 1
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/orders/1)" = 401
+          curl -sf localhost:8080/orders/1 -H 'X-Api-Key: demo-key-mobile'
+          kill $first
+          for i in 1 2 3 4 5; do curl -sf localhost:8080/orders/$i -H 'X-Api-Key: demo-key-mobile'; done
+          curl -s localhost:9090/metrics | grep 'gateway_requests_total'
+          tail -3 gateway.log

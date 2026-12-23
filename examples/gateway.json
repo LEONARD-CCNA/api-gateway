@@ -1,0 +1,29 @@
+{
+  "listen": "127.0.0.1:8080",
+  "admin_listen": "127.0.0.1:9090",
+  "max_body_bytes": 1048576,
+  "routes": [
+    {
+      "name": "orders",
+      "prefix": "/orders",
+      "strip_prefix": true,
+      "methods": ["GET", "POST"],
+      "upstreams": ["http://127.0.0.1:9001", "http://127.0.0.1:9002"],
+      "health_path": "/healthz",
+      "health_every": "2s",
+      "timeout": "5s",
+      "retries": 1
+    },
+    {
+      "name": "status",
+      "prefix": "/status",
+      "public": true,
+      "public_rate": { "per_second": 1, "burst": 5 },
+      "upstreams": ["http://127.0.0.1:9001"]
+    }
+  ],
+  "clients": [
+    { "name": "mobile-app", "key_sha256": "ceea4fc2537a8ec216588aa44eb65fd18a51c8a39966b830fc2198a38e3cf5f3", "rate": { "per_second": 5, "burst": 10 } },
+    { "name": "reports", "key_sha256": "68bf8430f867e80324cf533d218f7b5963cb1f3f96b98e29cc47a927b4d8f83a", "rate": { "per_second": 0.5, "burst": 3 }, "routes": ["orders"] }
+  ]
+}
